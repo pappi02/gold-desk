@@ -34,14 +34,27 @@
       "magic": 260119,
       "name": "Strategy C",
       "title": "Breakout · ATR Trail",
-      "version": "1.05",
+      "version": "1.07",
       "timeframe": "M15",
       "style": "Trend-following breakout",
       "color": "#f5a524",
       "risk_pct": 2,
-      "summary": "Same Daily + H4 bias. Enters on a fresh M15 close through the previous-day high/low or the Asian range (03:00–10:00 EAT) in the London/NY windows; since v1.06 also a prev-day fake-out reclaim with the trend (poke beyond PDH/PDL, M15 closes back inside; stop just beyond the poke). Stop 0.75 × H4 ATR; after +1R a 3 × ATR trailing stop; at +2R the stop locks profit just beyond the latest H1 swing (once; else breakeven); 10-day time stop. Max 3 a day; positions can overlap.",
+      "summary": "Same Daily + H4 bias. Enters on a fresh M15 close through the previous-day high/low or the Asian range (03:00–10:00 EAT) in the London/NY windows. Stop 0.75 × H4 ATR; after +1R a 3 × ATR trailing stop; at +2R the stop locks profit just beyond the latest H1 swing (once; else breakeven); 10-day time stop. Max 3 a day; positions can overlap.",
       "triggers": { "PD": "Prev-day break", "AS": "Asian break", "FP": "Prev-day fake-out" },
       "backtest": { "period": "Jan 2020 – Nov 2026", "trades": 1438, "trades_per_year": 210, "win_pct": 33.2, "avg_r": 0.512, "pf": 1.84, "max_dd_r": 58.3, "losing_run": 27, "avg_win_r": 3.38, "avg_loss_r": -0.98, "pass_avg_r": 0.15 }
+    },
+    {
+      "id": "d",
+      "magic": 260120,
+      "name": "Strategy D",
+      "title": "Fake-out Reclaim",
+      "version": "1.00",
+      "timeframe": "M15",
+      "style": "Trend-following fake-out",
+      "color": "#2dd4bf",
+      "risk_pct": 2,
+      "summary": "Same Daily + H4 bias. In a downtrend, price pokes above the previous-day high (within the last 2 h) and an M15 candle closes back below it → sell; mirror image at the previous-day low in an uptrend. London/NY windows, max 1 a day. Stop just beyond the poke + 0.1 ATR (min 0.3, skipped if wider than 1.0 × H4 ATR). Exits as Strategy C: 3 × ATR trail after +1R, H1 swing lock at +2R, 10-day time stop. Split out of Strategy C on 23 Nov 2026.",
+      "backtest": { "period": "Jan 2020 – Nov 2026", "trades": 196, "trades_per_year": 28, "win_pct": 23.5, "avg_r": 0.552, "pf": 1.74, "max_dd_r": 20.9, "losing_run": 11, "avg_win_r": 5.52, "avg_loss_r": -0.97, "pass_avg_r": 0.15 }
     }
   ]
 }

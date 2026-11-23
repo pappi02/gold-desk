@@ -12,7 +12,7 @@
 input string InpSymbol     = "XAUUSD";                  // Symbol to describe
 input int    InpIntervalMs = 2000;                      // Export interval (ms)
 input string InpFile       = "golddesk.json";           // Output file (MQL5/Files)
-input string InpCapMagics  = "260117,260118,260119";    // Magics sharing the daily cap
+input string InpCapMagics  = "260117,260118,260119,260120"; // Magics sharing the daily cap
 input int    InpMaxAllPerDay = 4;                       // Shared daily cap (for display)
 input int    InpBarsEverySec = 30;                      // Candle history file interval (s)
 input string InpBarsFile   = "golddesk_bars.json";      // Candle history for the chart page

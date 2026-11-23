@@ -5,10 +5,6 @@
 //|          (a) previous-day high/low, or (b) Asian range high/low   |
 //|          (Asian range 03:00-10:00 EAT, used from 10:00 EAT)       |
 //|          Windows: London 10:00-14:00 / NY 15:30-20:00 EAT         |
-//|          (c) optional fake-out reclaim WITH the trend: price pokes|
-//|          beyond the previous-day high (downtrend) / low (uptrend) |
-//|          within the last 2h, then an M15 closes back inside.     |
-//|          Stop just beyond the fake-out extreme (skip if > 1 ATR).|
 //| Limits : max N new trades per broker day (default 3); positions   |
 //|          may overlap; optional cap on open positions              |
 //| Stop   : 0.75 x ATR14(H4, Wilder)                                 |
@@ -22,7 +18,7 @@
 //| Each closed trade is logged to MQL5/Files/<InpLogFile>.           |
 //+------------------------------------------------------------------+
 #property copyright "Gold Desk"
-#property version   "1.06"   // 1.06: prev-day fake-out reclaim trigger (InpUseFakePD; backtest 2020-Nov26 +118R, DD 58R -> 52R); 1.05: swing lock ON by default (H1, once, at +2R) - best of the Nov 2026 exit backtests; 1.04: swing-structure profit lock; 1.03: optional breakeven stop (InpBreakevenR, off by default); 1.02: shared 4-trades/day cap across all Gold EAs; 1.01: lot size from OrderCalcProfit (tick value bug)
+#property version   "1.07"   // 1.07: fake-out trigger moved out to its own EA (Strategy D, magic 260120) - C is breakouts only again, as 1.05; 1.06: prev-day fake-out trigger (demo, 23 Nov 2026 only); 1.05: swing lock ON by default (H1, once, at +2R) - best of the Nov 2026 exit backtests; 1.04: swing-structure profit lock; 1.03: optional breakeven stop (InpBreakevenR, off by default); 1.02: shared 4-trades/day cap across all Gold EAs; 1.01: lot size from OrderCalcProfit (tick value bug)
 #include <Trade/Trade.mqh>
 
 input double InpRiskPct        = 2.0;    // Risk per trade (% of balance)
@@ -41,10 +37,6 @@ input int    InpMaxTradesPerDay= 3;      // Max NEW trades per broker day
 input int    InpMaxOpen        = 0;      // Max open positions (0 = no cap)
 input bool   InpUsePrevDay     = true;   // Trigger: previous-day high/low break
 input bool   InpUseAsian       = true;   // Trigger: Asian range high/low break
-input bool   InpUseFakePD      = true;   // Trigger: prev-day fake-out reclaim, with the trend (v1.06, demo trial)
-input int    InpFakeBars       = 8;      // Fake-out: the poke beyond the level must be within the last N M15 bars
-input double InpFakeMinATR     = 0.3;    // Fake-out stop: min distance (x H4 ATR)
-input double InpFakeMaxATR     = 1.0;    // Fake-out stop: skip if the fake-out extreme is further than this (x H4 ATR)
 input int    InpServerGMT      = 2;      // Broker server time = GMT + ? (3 in EU summer)
 input int    InpAsiaStart      = 300;    // Asian range start (EAT, HHMM)
 input int    InpAsiaEnd        = 1000;   // Asian range end   (EAT, HHMM)
@@ -55,7 +47,7 @@ input int    InpNYEnd          = 2000;   // NY window end       (EAT, HHMM)
 input bool   InpSkipIfMinLotTooBig = false;// Skip if min lot risks > 2x intended
 input long   InpMagic          = 260119; // Magic number (must differ from other EAs)
 input int    InpMaxAllPerDay    = 4;            // Max NEW trades per day, all Gold EAs combined (0 = off)
-input string InpCapMagics       = "260117,260118,260119"; // Magics that share the daily cap
+input string InpCapMagics       = "260117,260118,260119,260120"; // Magics that share the daily cap
 input string InpLogFile        = "StratC_trades.csv"; // Trade log (MQL5/Files)
 
 CTrade trade;
@@ -113,10 +105,8 @@ int OnInit()
    trade.SetExpertMagicNumber(InpMagic);
    trade.SetDeviationInPoints(50);
    PrintFormat("Strategy C v%s exits: stop %.2fxATR, trail %.1fxATR after +%.1fR, breakeven %s, swing lock %s",
-               "1.06", InpStopATR, InpTrailATR, InpTrailStartR, InpBreakevenR > 0 ? StringFormat("at +%.1fR", InpBreakevenR) : "off",
+               "1.07", InpStopATR, InpTrailATR, InpTrailStartR, InpBreakevenR > 0 ? StringFormat("at +%.1fR", InpBreakevenR) : "off",
                InpSwingLockR > 0 ? StringFormat("at +%.1fR on %s, %s", InpSwingLockR, EnumToString(InpSwingTF), InpSwingTrail ? "following" : "once") : "off");
-   PrintFormat("Strategy C triggers: prev-day break %s, Asian break %s, prev-day fake-out %s (poke within %d bars, stop %.1f-%.1f x ATR)",
-               InpUsePrevDay ? "ON" : "off", InpUseAsian ? "ON" : "off", InpUseFakePD && InpUsePrevDay ? "ON" : "off", InpFakeBars, InpFakeMinATR, InpFakeMaxATR);
    return INIT_SUCCEEDED;
 }
 
@@ -335,33 +325,10 @@ void OnTick()
    string trig = "";
    if(InpUsePrevDay && ((bias == 1 && c1 > pdh && c2 <= pdh) || (bias == -1 && c1 < pdl && c2 >= pdl))) trig = "PD";
    else if(InpUseAsian && hasAsia && ((bias == 1 && c1 > ah && c2 <= ah) || (bias == -1 && c1 < al && c2 >= al))) trig = "AS";
-   double fx = 0;
-   if(trig == "" && InpUseFakePD && InpUsePrevDay)
-   {
-      // Fake-out reclaim WITH the trend: downtrend -> price pokes ABOVE the prev-day high, then an M15 closes back below it -> sell;
-      // uptrend -> pokes BELOW the prev-day low, then closes back above it -> buy. Once per day.
-      string key = "GoldC_FP_" + _Symbol + "_" + IntegerToString(InpMagic) + "_" + IntegerToString((long)(iTime(_Symbol, PERIOD_D1, 0) / 86400));
-      if(!GlobalVariableCheck(key))
-      {
-         double hh = iHigh(_Symbol, PERIOD_M15, iHighest(_Symbol, PERIOD_M15, MODE_HIGH, InpFakeBars, 1));
-         double ll = iLow(_Symbol, PERIOD_M15, iLowest(_Symbol, PERIOD_M15, MODE_LOW, InpFakeBars, 1));
-         double h1 = iHigh(_Symbol, PERIOD_M15, 1), l1 = iLow(_Symbol, PERIOD_M15, 1);
-         if(bias == -1 && hh > pdh && c1 < pdh && (c2 >= pdh || h1 > pdh)) { trig = "FP"; fx = hh; }
-         if(bias ==  1 && ll < pdl && c1 > pdl && (c2 <= pdl || l1 < pdl)) { trig = "FP"; fx = ll; }
-         if(trig != "") GlobalVariableSet(key, 1);
-      }
-   }
    if(trig == "") return;
 
    double atr = AtrH4(); if(atr == EMPTY_VALUE || atr <= 0) return;
    double riskPts = InpStopATR * atr, riskMoney = 0;
-   if(fx != 0)
-   {
-      double px = bias == 1 ? SymbolInfoDouble(_Symbol, SYMBOL_ASK) : SymbolInfoDouble(_Symbol, SYMBOL_BID);
-      double d = MathAbs(px - fx) + 0.1 * atr;                 // just beyond the fake-out extreme
-      if(d > InpFakeMaxATR * atr) { PrintFormat("StratC fake-out skipped: stop %.2f > %.1f x ATR", d, InpFakeMaxATR); return; }
-      riskPts = MathMax(d, InpFakeMinATR * atr);
-   }
    double lots = Lots(riskPts, riskMoney, bias);
    if(lots <= 0) return;
    if(!ReserveSharedSlot()) return;               // shared daily cap across all Gold EAs
@@ -385,7 +352,7 @@ void OnTradeTransaction(const MqlTradeTransaction &tr, const MqlTradeRequest &rq
          ulong dl = HistoryDealGetTicket(i);
          if(HistoryDealGetInteger(dl, DEAL_ENTRY) != DEAL_ENTRY_IN) continue;
          string c = HistoryDealGetString(dl, DEAL_COMMENT);
-         risk = ParseTag(c, "R="); trg = StringFind(c, " PD") >= 0 ? "Prev-day break" : StringFind(c, " AS") >= 0 ? "Asian break" : StringFind(c, " FP") >= 0 ? "Prev-day fake-out" : "?";
+         risk = ParseTag(c, "R="); trg = StringFind(c, " PD") >= 0 ? "Prev-day break" : StringFind(c, " AS") >= 0 ? "Asian break" : "?";
          tin = (datetime)HistoryDealGetInteger(dl, DEAL_TIME); pin = HistoryDealGetDouble(dl, DEAL_PRICE); typ = HistoryDealGetInteger(dl, DEAL_TYPE);
       }
    HistoryDealSelect(tr.deal);
@@ -436,18 +403,18 @@ double OnTester()
       for(int j = 0; j < n; j++) if(pos[j] == pid) { k = j; break; }
       if(k < 0) { k = n++; ArrayResize(pos, n); ArrayResize(rk, n); ArrayResize(pl, n); ArrayResize(tg, n); pos[k] = pid; rk[k] = 0; pl[k] = 0; tg[k] = ""; }
       if(HistoryDealGetInteger(dl, DEAL_ENTRY) == DEAL_ENTRY_IN)
-      { string c = HistoryDealGetString(dl, DEAL_COMMENT); rk[k] = ParseTag(c, "R="); tg[k] = StringFind(c, " PD") >= 0 ? "PD" : StringFind(c, " FP") >= 0 ? "FP" : "AS"; }
+      { string c = HistoryDealGetString(dl, DEAL_COMMENT); rk[k] = ParseTag(c, "R="); tg[k] = StringFind(c, " PD") >= 0 ? "PD" : "AS"; }
       pl[k] += HistoryDealGetDouble(dl, DEAL_PROFIT) + HistoryDealGetDouble(dl, DEAL_COMMISSION) + HistoryDealGetDouble(dl, DEAL_SWAP);
    }
-   double sAll = 0, sPD = 0, sAS = 0, sFP = 0; int nAll = 0, nPD = 0, nAS = 0, nFP = 0, wAll = 0;
+   double sAll = 0, sPD = 0, sAS = 0; int nAll = 0, nPD = 0, nAS = 0, wAll = 0;
    for(int k = 0; k < n; k++)
    {
       if(rk[k] <= 0) continue; double r = pl[k] / rk[k];
       sAll += r; nAll++; if(r > 0) wAll++;
-      if(tg[k] == "PD") { sPD += r; nPD++; } else if(tg[k] == "FP") { sFP += r; nFP++; } else { sAS += r; nAS++; }
+      if(tg[k] == "PD") { sPD += r; nPD++; } else { sAS += r; nAS++; }
    }
-   PrintFormat("StratC R-summary: trades=%d win=%.1f%% avgR=%.3f netR=%.1f | Prev-day: %d trades avgR=%.3f | Asian: %d trades avgR=%.3f | Fake-out: %d trades avgR=%.3f",
-               nAll, nAll ? 100.0*wAll/nAll : 0, nAll ? sAll/nAll : 0, sAll, nPD, nPD ? sPD/nPD : 0, nAS, nAS ? sAS/nAS : 0, nFP, nFP ? sFP/nFP : 0);
+   PrintFormat("StratC R-summary: trades=%d win=%.1f%% avgR=%.3f netR=%.1f | Prev-day: %d trades avgR=%.3f | Asian: %d trades avgR=%.3f",
+               nAll, nAll ? 100.0*wAll/nAll : 0, nAll ? sAll/nAll : 0, sAll, nPD, nPD ? sPD/nPD : 0, nAS, nAS ? sAS/nAS : 0);
    return nAll ? sAll / nAll : 0;
 }
 

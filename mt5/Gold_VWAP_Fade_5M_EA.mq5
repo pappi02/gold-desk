@@ -41,7 +41,7 @@ input bool   InpTrendFilter  = true;    // Skip trend days
 input bool   InpSkipIfMinLotTooBig = false; // Skip if min lot risks > 2x intended
 input long   InpMagic        = 260118;  // Magic number (must differ from Strategy #1)
 input int    InpMaxAllPerDay    = 4;            // Max NEW trades per day, all Gold EAs combined (0 = off)
-input string InpCapMagics       = "260117,260118,260119"; // Magics that share the daily cap
+input string InpCapMagics       = "260117,260118,260119,260120"; // Magics that share the daily cap
 input string InpLogFile      = "VWAPF_trades.csv"; // Trade log (MQL5/Files)
 
 CTrade trade;
