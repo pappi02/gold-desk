@@ -89,7 +89,7 @@
         id: pid, magic: e.magic, strat: s ? s.id : "manual", sname: s ? s.name : e.magic ? `Magic ${e.magic}` : "Manual",
         color: s ? s.color : "#747067", dir, side: dir === 1 ? "BUY" : "SELL", volume: e.volume, symbol: e.symbol,
         openMs: toMs(e.time), openPrice: e.price, initSL: e.sl || null, tp: (pos ? pos.tp : e.tp) || null, comment: e.comment, risk,
-        trigger: /(?:^|\s)AS(?:\s|$)/.test(e.comment) ? "AS" : /(?:^|\s)PD(?:\s|$)/.test(e.comment) ? "PD" : null,
+        trigger: /(?:^|\s)AS(?:\s|$)/.test(e.comment) ? "AS" : /(?:^|\s)PD(?:\s|$)/.test(e.comment) ? "PD" : /(?:^|\s)FP(?:\s|$)/.test(e.comment) ? "FP" : null,
         open: !!pos, pos, pnl, R: risk ? pnl / risk : null,
         best, worst, exExact: ex ? ex.exact : null,
         closeMs: !pos && lastExit ? toMs(lastExit.time) : null, closePrice: !pos ? exitPx : null, reason: !pos && lastExit ? lastExit.reason : null,
@@ -168,7 +168,7 @@
   const sideTag = (t) => `<span class="tag ${t.dir === 1 ? "buy" : "sell"}">${t.side}</span>`;
   const sw = (c) => `<span class="sw" style="background:${c}"></span>`;
   const empty = (msg) => `<div class="empty">${msg}</div>`;
-  const trigTag = (t) => t.trigger ? ` <span class="tag trg-tag" style="margin-left:6px">${t.trigger === "AS" ? "ASIA" : "PDAY"}</span>` : "";
+  const trigTag = (t) => t.trigger ? ` <span class="tag trg-tag" style="margin-left:6px">${t.trigger === "AS" ? "ASIA" : t.trigger === "FP" ? "FAKE" : "PDAY"}</span>` : "";
   const stratCellH = (t) => `${sw(t.color)}${esc(t.sname)}${trigTag(t)}`;
   const slots = (used, max) => `<div class="slots ${used >= max ? "full" : ""}">${Array.from({ length: max }, (_, i) => `<i class="${i < used ? "on" : ""}"></i>`).join("")}</div>`;
   const linkTo = (href, label) => `<a class="link" href="${href}">${label} ${ico("arrow")}</a>`;
@@ -260,7 +260,7 @@
       const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1, x = (v) => 6 + ((v - lo) / span) * 88;   // 6–94% keeps labels inside
       const good = (cur - t.openPrice) * t.dir >= 0;
       return `<div class="book-row">
-        <div class="top">${sideTag(t)}<b style="font-weight:500">${esc(t.sname)}</b>${t.trigger ? `<span class="tag">${t.trigger === "AS" ? "ASIA" : "PDAY"}</span>` : ""}<span class="meta">${num(p.volume, 2)} lot</span></div>
+        <div class="top">${sideTag(t)}<b style="font-weight:500">${esc(t.sname)}</b>${t.trigger ? `<span class="tag">${t.trigger === "AS" ? "ASIA" : t.trigger === "FP" ? "FAKE" : "PDAY"}</span>` : ""}<span class="meta">${num(p.volume, 2)} lot</span></div>
         <div class="pl ${ud(t.pnl)}" data-k="bk${t.id}">${money(t.pnl, true)}</div>
         <div class="meta">${num(t.openPrice, 2)} → <span style="color:var(--text)">${num(cur, 2)}</span> · ${dur((Date.now() - t.openMs) / 1000)}</div>
         <div class="rr ${ud(t.R)}">${rr(t.R)}</div>
@@ -475,7 +475,7 @@
     const held = ((t.closeMs || Date.now()) - t.openMs) / 1000;
     const kv = [["Opened", fmtTime(t.openMs)], ["Entry", num(t.openPrice, 2)], ["Lots", num(t.volume, 2)], ["Closed", t.open ? "open" : fmtTime(t.closeMs)], ["Exit", t.open ? "—" : num(t.closePrice, 2)], ["Exit reason", t.open ? "—" : esc(REASON[t.reason] ?? t.reason)],
       ["Position", `#${t.id}`], ["Magic", t.magic], ["Initial stop", t.initSL ? num(t.initSL, 2) : "—"], ["Stop distance", t.initSL ? num(Math.abs(t.openPrice - t.initSL), 2) : "—"],
-      ["Risk at entry", money(t.risk)], ["Target", t.tp ? num(t.tp, 2) : "none"], ["Held", dur(held)], ["Trigger", t.trigger === "AS" ? "Asian-range break" : t.trigger === "PD" ? "Prev-day break" : "—"], ["EA comment", esc(t.comment)], ["Chart", linkTo(`#/chart/${t.id}`, "Open on chart")]];
+      ["Risk at entry", money(t.risk)], ["Target", t.tp ? num(t.tp, 2) : "none"], ["Held", dur(held)], ["Trigger", t.trigger === "AS" ? "Asian-range break" : t.trigger === "PD" ? "Prev-day break" : t.trigger === "FP" ? "Prev-day fake-out" : "—"], ["EA comment", esc(t.comment)], ["Chart", linkTo(`#/chart/${t.id}`, "Open on chart")]];
     const exc = (x) => x ? `${num(x.px, 2)} · <span class="${ud(x.usd)}">${x.R != null ? rr(x.R) : money(x.usd, true)}</span> · ${money(x.usd, true)}<div class="muted">${fmtTime(x.ms)}</div>` : "—";
     kv.splice(6, 0, [`Farthest in favour${t.open ? " so far" : ""}`, exc(t.best)], [`Farthest against${t.open ? " so far" : ""}`, exc(t.worst)]);
     return `<tr class="det"><td colspan="11"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px 24px">${kv.map(([k, v]) => `<div><div class="muted" style="font:500 10px var(--mono);letter-spacing:.1em;text-transform:uppercase">${k}</div><div class="m">${v}</div></div>`).join("")}</div></td></tr>`;

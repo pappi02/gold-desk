@@ -197,7 +197,7 @@ async function checkAlerts() {
     const s = stratName(x.magic);
     if (x.entry === 0) {
       const risk = tag(x.comment, "R");
-      const trig = /\bAS\b/.test(x.comment) ? "Asian-range break" : /\bPD\b/.test(x.comment) ? "Prev-day break" : null;
+      const trig = /\bAS\b/.test(x.comment) ? "Asian-range break" : /\bPD\b/.test(x.comment) ? "Prev-day break" : /\bFP\b/.test(x.comment) ? "Prev-day fake-out" : null;
       sendEmail(`[Gold Desk] OPEN ${s}: ${dir} ${x.volume} ${x.symbol} @ ${x.price}`, [
         `Strategy: ${s}${trig ? ` · ${trig}` : ""}`,
         `${dir} ${x.volume} lot ${x.symbol} at ${x.price}`,
