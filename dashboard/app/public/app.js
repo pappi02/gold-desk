@@ -40,6 +40,9 @@
   const eatMinutes = (ms) => { const [h, m] = tfMin.format(ms).split(":").map(Number); return (h % 24) * 60 + m; };
   const dur = (sec) => { if (sec == null || !isFinite(sec)) return "—"; sec = Math.max(0, sec); const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`; };
   const hhmm = (mins) => `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+  // Entries opened today (EAT) by every EA, silver included. The exporter's
+  // cap.used only counts the gold strategies' shared daily cap (InpCapMagics).
+  const tradesToday = (m) => { const k = dayKey(Date.now()); return m.trades.filter((t) => dayKey(t.openMs) === k).length; };
   const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
   // ------------------------------------------------------------ state
@@ -247,7 +250,7 @@
         ${cell("Win rate", st.win == null ? "—" : pct(st.win), st.n ? `${st.wins}W · ${st.losses}L` : "no closes yet")}
         ${cell("Max drawdown", `<span class="${m.maxDD < 0 ? "down" : ""}">${pct(m.maxDD, 2)}</span>`, "from equity peak")}
         ${cell(m.openRisk >= 0 ? "At risk" : "Locked", `<span class="${m.openRisk > 0 ? "warn" : "up"}">${money(Math.abs(m.openRisk))}</span>`, m.openT.length ? `${pct(Math.abs(m.openRisk) / a.equity * 100, 2)} of equity` : "flat")}
-        ${cell("Trades today", `${cap.used}<span class="muted"> / ${cap.max}</span>`, slots(cap.used, cap.max))}
+        ${cell("Trades today", String(tradesToday(m)), `gold cap ${cap.used}/${cap.max} ${slots(cap.used, cap.max)}`)}
       </div></div>`);
   }
 
@@ -283,7 +286,7 @@
     return table([
       { h: "Strategy", f: (r) => `<a href="#/strategy/${r.s.id}" style="display:flex;align-items:center">${sw(r.s.color)}<span class="srow-name"><b>${esc(r.s.name)}</b><span>${esc(r.s.title)} · ${r.s.timeframe}</span></span></a>` },
       { h: "Sample", hide: "lg", f: (r) => verdict(r.s, r.st) },
-      { h: "Trades", n: 1, hide: "sm", f: (r) => `${r.st.n}${detailed ? `<span class="muted"> · ~${r.s.backtest.trades_per_year}/yr</span>` : ""}` },
+      { h: "Closed", n: 1, hide: "sm", f: (r) => `${r.st.n}${detailed ? `<span class="muted"> · ~${r.s.backtest.trades_per_year}/yr</span>` : ""}` },
       { h: "Open", n: 1, hide: "lg", f: (r) => r.open.length ? `${r.open.length} <span class="${ud(openPl(r))}">${money(openPl(r), true)}</span>` : `<span class="muted">—</span>` },
       { h: "Win %", n: 1, hide: "sm", f: (r) => `${r.st.win == null ? "—" : pct(r.st.win, 0)}<span class="muted"> / ${pct(r.s.backtest.win_pct, 0)}</span>` },
       { h: "Avg R · live / BT", f: (r) => `<span style="display:inline-flex;align-items:center;gap:10px">${bullet(r.st.avgR, r.s.backtest.avg_r, r.s.color)}<span class="m"><span class="${ud(r.st.avgR)}">${r.st.avgR == null ? "—" : num(r.st.avgR, 2, true)}</span><span class="muted"> / ${num(r.s.backtest.avg_r, 2, true)}</span></span></span>` },
@@ -528,7 +531,7 @@
       const trig = s.triggers ? Object.entries(s.triggers).map(([k, label]) => ({ label, ...calcStats(m.closed.filter((t) => t.strat === s.id && t.trigger === k)) })) : null;
       return `${pageH(`${esc(s.style)} · ${s.timeframe} · magic ${s.magic} · v${esc(s.version)} · ${s.risk_pct}% risk`, `${sw(s.color)}${esc(s.name)} <span class="muted" style="font-weight:400">${esc(s.title)}</span>`, `${verdict(s, st)}${tabs}`)}
         ${ws("c12", `<div class="note" style="padding:12px 14px">${esc(s.summary)}</div>`)}
-        ${strip(cell("Trades", st.n, `${open.length} open · ~${bt.trades_per_year}/yr`), cell("Win rate", st.win == null ? "—" : pct(st.win), `${st.wins}W · ${st.losses}L`),
+        ${strip(cell("Closed trades", st.n, `${open.length} open · ~${bt.trades_per_year}/yr`), cell("Win rate", st.win == null ? "—" : pct(st.win), `${st.wins}W · ${st.losses}L`),
           cell("Net P/L", `<span class="${ud(st.net)}">${money(st.net, true)}</span>`), cell("Net R", `<span class="${ud(st.netR)}">${rr(st.netR)}</span>`, `avg ${rr(st.avgR)}`),
           cell("Profit factor", st.pf == null ? "—" : st.pf === Infinity ? "∞" : num(st.pf, 2)), cell("Max DD", st.n ? `${num(st.maxDDR, 1)}R` : "—", `losing run ${st.maxLosingRun}`),
           cell("Streak", st.streak ? `<span class="${st.streak > 0 ? "up" : "down"}">${Math.abs(st.streak)}${st.streak > 0 ? "W" : "L"}</span>` : "—", `best ${rr(st.best)} · worst ${rr(st.worst)}`), cell("Avg hold", dur(st.avgHold)))}
@@ -608,7 +611,7 @@
       const a = m.d.account, cap = m.d.cap || { used: 0, max: CFG.cap_max }, curDD = m.curve.length ? m.curve[m.curve.length - 1].dd : 0;
       const rs = riskSeries(m), avgRisk = rs.length ? rs.reduce((x, y) => x + y.pct, 0) / rs.length : null, over = rs.filter((x) => x.pct > CFG.risk_pct * 1.1).length;
       return `${pageH("Exposure · limits · drawdown", "Risk")}
-        ${strip(cell("Trades today", `${cap.used}<span class="muted"> / ${cap.max}</span>`, slots(cap.used, cap.max)),
+        ${strip(cell("Gold cap today", `${cap.used}<span class="muted"> / ${cap.max}</span>`, `${slots(cap.used, cap.max)} gold EAs only · ${tradesToday(m)} entries all EAs`),
           cell(m.openRisk >= 0 ? "At risk to stops" : "Locked by stops", `<span class="${m.openRisk > 0 ? "warn" : "up"}">${money(Math.abs(m.openRisk))}</span>`, `${pct(Math.abs(m.openRisk) / a.equity * 100, 2)} of equity`),
           cell("Drawdown now", `<span class="${curDD < 0 ? "down" : ""}">${pct(curDD, 2)}</span>`, `worst ${pct(m.maxDD, 2)}`),
           cell("Avg actual risk", avgRisk == null ? "—" : pct(avgRisk, 2), `target ${CFG.risk_pct}% · ${over} above`),

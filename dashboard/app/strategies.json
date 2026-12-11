@@ -14,7 +14,19 @@
       "color": "#5b8def",
       "risk_pct": 2,
       "summary": "Daily + H4 trend agree (close vs EMA50, EMA20 vs EMA50). Enters on a fresh M15 close through the previous-day high/low in the London (10:00–14:00 EAT) or NY (15:30–20:00 EAT) window. Stop 1.0 × H4 ATR; exits on the first H4 close back across the H4 EMA20 or after 10 days. Max 1 trade a day.",
-      "backtest": { "period": "Jan 2020 – Nov 2026", "trades": 232, "trades_per_year": 34, "win_pct": 30.2, "avg_r": 0.79, "pf": 2.22, "max_dd_r": 16.6, "losing_run": 11, "avg_win_r": 4.77, "avg_loss_r": -0.93, "pass_avg_r": 0.15 }
+      "backtest": {
+        "period": "Jan 2020 – Nov 2026",
+        "trades": 232,
+        "trades_per_year": 34,
+        "win_pct": 30.2,
+        "avg_r": 0.79,
+        "pf": 2.22,
+        "max_dd_r": 16.6,
+        "losing_run": 11,
+        "avg_win_r": 4.77,
+        "avg_loss_r": -0.93,
+        "pass_avg_r": 0.15
+      }
     },
     {
       "id": "s2",
@@ -27,7 +39,19 @@
       "color": "#c084fc",
       "risk_pct": 2,
       "summary": "On range days (not all six 10:00–10:30 EAT closes on one side of VWAP), fades a poke of the 2.0σ VWAP band once an M5 candle closes back inside, 10:00–12:00 EAT. Stop beyond the poke extreme + 1.0 × H1 ATR; target 2R; flat at 17:00 EAT. Max 3 a day, stops for the day after −2R.",
-      "backtest": { "period": "Jan 2020 – Nov 2026", "trades": 188, "trades_per_year": 27, "win_pct": 44.1, "avg_r": 0.096, "pf": 1.18, "max_dd_r": 6.4, "losing_run": 7, "avg_win_r": 1.39, "avg_loss_r": -0.93, "pass_avg_r": 0.03 }
+      "backtest": {
+        "period": "Jan 2020 – Nov 2026",
+        "trades": 188,
+        "trades_per_year": 27,
+        "win_pct": 44.1,
+        "avg_r": 0.096,
+        "pf": 1.18,
+        "max_dd_r": 6.4,
+        "losing_run": 7,
+        "avg_win_r": 1.39,
+        "avg_loss_r": -0.93,
+        "pass_avg_r": 0.03
+      }
     },
     {
       "id": "c",
@@ -40,8 +64,24 @@
       "color": "#f5a524",
       "risk_pct": 2,
       "summary": "Same Daily + H4 bias. Enters on a fresh M15 close through the previous-day high/low or the Asian range (03:00–10:00 EAT) in the London/NY windows. Stop 0.75 × H4 ATR; after +1R a 3 × ATR trailing stop; at +2R the stop locks profit just beyond the latest H1 swing (once; else breakeven); 10-day time stop. Max 3 a day; positions can overlap.",
-      "triggers": { "PD": "Prev-day break", "AS": "Asian break", "FP": "Prev-day fake-out" },
-      "backtest": { "period": "Jan 2020 – Nov 2026", "trades": 1438, "trades_per_year": 210, "win_pct": 33.2, "avg_r": 0.512, "pf": 1.84, "max_dd_r": 58.3, "losing_run": 27, "avg_win_r": 3.38, "avg_loss_r": -0.98, "pass_avg_r": 0.15 }
+      "triggers": {
+        "PD": "Prev-day break",
+        "AS": "Asian break",
+        "FP": "Prev-day fake-out"
+      },
+      "backtest": {
+        "period": "Jan 2020 – Nov 2026",
+        "trades": 1438,
+        "trades_per_year": 210,
+        "win_pct": 33.2,
+        "avg_r": 0.512,
+        "pf": 1.84,
+        "max_dd_r": 58.3,
+        "losing_run": 27,
+        "avg_win_r": 3.38,
+        "avg_loss_r": -0.98,
+        "pass_avg_r": 0.15
+      }
     },
     {
       "id": "d",
@@ -54,7 +94,48 @@
       "color": "#2dd4bf",
       "risk_pct": 2,
       "summary": "Same Daily + H4 bias. In a downtrend, price pokes above the previous-day high (within the last 2 h) and an M15 candle closes back below it → sell; mirror image at the previous-day low in an uptrend. London/NY windows, max 1 a day. Stop just beyond the poke + 0.1 ATR (min 0.3, skipped if wider than 1.0 × H4 ATR). Exits as Strategy C: 3 × ATR trail after +1R, H1 swing lock at +2R, 10-day time stop. Split out of Strategy C on 23 Nov 2026.",
-      "backtest": { "period": "Jan 2020 – Nov 2026", "trades": 196, "trades_per_year": 28, "win_pct": 23.5, "avg_r": 0.552, "pf": 1.74, "max_dd_r": 20.9, "losing_run": 11, "avg_win_r": 5.52, "avg_loss_r": -0.97, "pass_avg_r": 0.15 }
+      "backtest": {
+        "period": "Jan 2020 – Nov 2026",
+        "trades": 196,
+        "trades_per_year": 28,
+        "win_pct": 23.5,
+        "avg_r": 0.552,
+        "pf": 1.74,
+        "max_dd_r": 20.9,
+        "losing_run": 11,
+        "avg_win_r": 5.52,
+        "avg_loss_r": -0.97,
+        "pass_avg_r": 0.15
+      }
+    },
+    {
+      "id": "cs",
+      "magic": 260121,
+      "name": "Strategy C · Silver",
+      "title": "Breakout · ATR Trail (XAGUSD)",
+      "version": "1.07",
+      "timeframe": "M15",
+      "style": "Trend-following breakout",
+      "color": "#94a3b8",
+      "risk_pct": 2,
+      "summary": "Strategy C unchanged (gold settings) on silver XAGUSD M15, limit of 2 open trades. Skips any trade where the 0.01 minimum lot would risk more than twice the 2% target - silver's lot is large, so many 2026 signals are skipped on a small account. Added 4 Dec 2026 after a 2020-2026 test on 7 markets: silver was the only one that passed.",
+      "triggers": {
+        "PD": "Prev-day break",
+        "AS": "Asian break"
+      },
+      "backtest": {
+        "period": "Jan 2020 – Nov 2026",
+        "trades": 837,
+        "trades_per_year": 121,
+        "win_pct": 29.4,
+        "avg_r": 0.327,
+        "pf": 1.49,
+        "max_dd_r": 42.8,
+        "losing_run": 23,
+        "avg_win_r": 3.37,
+        "avg_loss_r": -0.94,
+        "pass_avg_r": 0.15
+      }
     }
   ]
 }
